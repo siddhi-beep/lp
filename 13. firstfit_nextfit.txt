@@ -1,0 +1,91 @@
+import java.util.Scanner;
+
+public class firstfit_nextfit {
+
+    // First Fit memory allocation
+    static void firstFit(int blockSize[], int processSize[]) {
+        int n = processSize.length;
+        int m = blockSize.length;
+        int allocation[] = new int[n]; // store block number for each process
+        boolean occupied[] = new boolean[m]; // track occupied blocks
+
+        for (int i = 0; i < n; i++)
+            allocation[i] = -1;
+
+        for (int i = 0; i < n; i++) {
+            for (int j = 0; j < m; j++) {
+                if (!occupied[j] && blockSize[j] >= processSize[i]) {
+                    allocation[i] = j;
+                    occupied[j] = true;
+                    break;
+                }
+            }
+        }
+
+        System.out.println("\nFirst Fit Allocation:");
+        System.out.println("Process No.\tProcess Size\tBlock No.");
+        for (int i = 0; i < n; i++) {
+            System.out.print((i + 1) + "\t\t" + processSize[i] + "\t\t");
+            if (allocation[i] != -1)
+                System.out.println(allocation[i] + 1);
+            else
+                System.out.println("Not Allocated");
+        }
+    }
+
+    // Next Fit memory allocation
+    static void nextFit(int blockSize[], int processSize[]) {
+        int n = processSize.length;
+        int m = blockSize.length;
+        int allocation[] = new int[n];
+        for (int i = 0; i < n; i++)
+            allocation[i] = -1;
+
+        int j = 0; // pointer to last allocated block
+        for (int i = 0; i < n; i++) {
+            int count = 0;
+            while (count < m) { // try all blocks once
+                if (blockSize[j] >= processSize[i]) {
+                    allocation[i] = j;
+                    blockSize[j] -= processSize[i];
+                    break;
+                }
+                j = (j + 1) % m; // move to next block
+                count++;
+            }
+        }
+
+        System.out.println("\nNext Fit Allocation:");
+        System.out.println("Process No.\tProcess Size\tBlock No.");
+        for (int i = 0; i < n; i++) {
+            System.out.print((i + 1) + "\t\t" + processSize[i] + "\t\t");
+            if (allocation[i] != -1)
+                System.out.println(allocation[i] + 1);
+            else
+                System.out.println("Not Allocated");
+        }
+    }
+
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+
+        System.out.print("Enter number of memory blocks: ");
+        int m = sc.nextInt();
+        int blockSize[] = new int[m];
+        System.out.println("Enter sizes of memory blocks:");
+        for (int i = 0; i < m; i++)
+            blockSize[i] = sc.nextInt();
+
+        System.out.print("Enter number of processes: ");
+        int n = sc.nextInt();
+        int processSize[] = new int[n];
+        System.out.println("Enter sizes of processes:");
+        for (int i = 0; i < n; i++)
+            processSize[i] = sc.nextInt();
+
+        firstFit(blockSize.clone(), processSize); // clone to preserve original sizes
+        nextFit(blockSize.clone(), processSize);
+
+        sc.close();
+    }
+}

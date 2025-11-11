@@ -1,0 +1,172 @@
+import java.util.*;
+
+public class FCFS_SJF_Scheduling {
+
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+
+        System.out.print("Enter number of processes: ");
+        int n = sc.nextInt();
+
+        int[] pid = new int[n];
+        int[] at = new int[n];
+        int[] bt = new int[n];
+
+        System.out.println("\nEnter Process Details:");
+        for (int i = 0; i < n; i++) {
+            pid[i] = i + 1;
+            System.out.println("\nProcess " + pid[i]);
+            System.out.print("Arrival Time: ");
+            at[i] = sc.nextInt();
+            System.out.print("Burst Time: ");
+            bt[i] = sc.nextInt();
+        }
+
+        System.out.println("\n--- FIRST COME FIRST SERVE (FCFS) ---");
+        fcfs(n, pid, at, bt);
+
+        System.out.println("\n--- SHORTEST JOB FIRST (PREEMPTIVE) ---");
+        sjfPreemptive(n, pid, at, bt);
+          sc.close(); 
+    }
+
+    // ---------- FCFS ----------
+    static void fcfs(int n, int[] pid, int[] at, int[] bt) {
+        int[] wt = new int[n];
+        int[] tat = new int[n];
+        int[] ct = new int[n];
+
+        Integer[] idx = new Integer[n];
+        for (int i = 0; i < n; i++) idx[i] = i;
+
+        // sort by arrival time
+        Arrays.sort(idx, Comparator.comparingInt(i -> at[i]));
+
+        int time = 0;
+        int startTime = Arrays.stream(at).min().getAsInt(); // get first arrival
+        if (time < startTime) time = startTime;
+
+        int[] order = new int[n];
+        int[] endTime = new int[n];
+        int k = 0;
+
+        for (int j = 0; j < n; j++) {
+            int i = idx[j];
+            if (time < at[i]) time = at[i]; // CPU idle till process arrives
+            wt[i] = time - at[i];
+            time += bt[i];
+            ct[i] = time;
+            tat[i] = ct[i] - at[i];
+
+            order[k] = pid[i];
+            endTime[k] = time;
+            k++;
+        }
+
+        printResults(n, wt, tat, order, endTime, startTime);
+    }
+
+    // ---------- SJF (Preemptive) ----------
+    static void sjfPreemptive(int n, int[] pid, int[] at, int[] bt) {
+        int[] rt = bt.clone(); // remaining time
+        int[] wt = new int[n];
+        int[] tat = new int[n];
+        int[] ct = new int[n];
+        boolean[] done = new boolean[n];
+
+        int completed = 0, time = Arrays.stream(at).min().getAsInt(); // start from first arrival
+        int prev = -1;
+        StringBuilder gantt = new StringBuilder("| ");
+        List<Integer> ganttTimes = new ArrayList<>();
+        ganttTimes.add(time);
+
+        while (completed < n) {
+            int idx = -1;
+            int minRt = Integer.MAX_VALUE;
+
+            // find process with smallest remaining time that has arrived
+            for (int i = 0; i < n; i++) {
+                if (at[i] <= time && rt[i] > 0 && rt[i] < minRt) {
+                    minRt = rt[i];
+                    idx = i;
+                }
+            }
+
+            if (idx == -1) {
+                time++;
+                continue;
+            }
+
+            // for gantt chart
+            if (idx != prev) {
+                gantt.append("P").append(pid[idx]).append(" | ");
+                ganttTimes.add(time);
+                prev = idx;
+            }
+
+            rt[idx]--;
+            time++;
+
+            // if process completed
+            if (rt[idx] == 0) {
+                completed++;
+                ct[idx] = time;
+                tat[idx] = ct[idx] - at[idx];
+                wt[idx] = tat[idx] - bt[idx];
+                done[idx] = true;
+            }
+        }
+
+        ganttTimes.add(time);
+
+        // print Gantt chart with correct start time
+        System.out.println("\nGantt Chart:");
+        System.out.println(gantt.toString());
+        for (int t : ganttTimes) System.out.print(t + "\t");
+        System.out.println("\n");
+
+        printResultsSimple(n, wt, tat);
+    }
+
+    // ---------- FCFS Result Printing ----------
+    static void printResults(int n, int[] wt, int[] tat, int[] order, int[] endTime, int startTime) {
+        double avgWT = 0, avgTAT = 0;
+
+        System.out.println("\nGantt Chart:");
+        System.out.print("| ");
+        for (int i = 0; i < n; i++) {
+            if (order[i] == 0) break;
+            System.out.print("P" + order[i] + " | ");
+        }
+        System.out.println();
+        System.out.print(startTime + "\t");
+        for (int i = 0; i < n; i++) {
+            if (endTime[i] == 0) break;
+            System.out.print(endTime[i] + "\t");
+        }
+        System.out.println("\n");
+
+        System.out.println("PID\tWaiting Time\tTurnaround Time");
+        for (int i = 0; i < n; i++) {
+            avgWT += wt[i];
+            avgTAT += tat[i];
+            System.out.println("P" + (i + 1) + "\t" + wt[i] + "\t\t" + tat[i]);
+        }
+
+        System.out.printf("\nAverage Waiting Time = %.2f", avgWT / n);
+        System.out.printf("\nAverage Turnaround Time = %.2f\n", avgTAT / n);
+    }
+
+    // ---------- SJF Result Printing ----------
+    static void printResultsSimple(int n, int[] wt, int[] tat) {
+        double avgWT = 0, avgTAT = 0;
+        System.out.println("PID\tWaiting Time\tTurnaround Time");
+        for (int i = 0; i < n; i++) {
+            avgWT += wt[i];
+            avgTAT += tat[i];
+            System.out.println("P" + (i + 1) + "\t" + wt[i] + "\t\t" + tat[i]);
+        }
+        System.out.printf("\nAverage Waiting Time = %.2f", avgWT / n);
+        System.out.printf("\nAverage Turnaround Time = %.2f\n", avgTAT / n);
+    }
+}

@@ -1,0 +1,164 @@
+import java.util.*;
+
+public class SJF_RR_Scheduling {
+
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+
+        System.out.print("Enter number of processes: ");
+        int n = sc.nextInt();
+
+        int[] at = new int[n]; // Arrival time
+        int[] bt = new int[n]; // Burst time
+
+        System.out.println("\nEnter Process Details:");
+        for (int i = 0; i < n; i++) {
+            System.out.println("\nProcess " + (i + 1));
+            System.out.print("Arrival Time: ");
+            at[i] = sc.nextInt();
+            System.out.print("Burst Time: ");
+            bt[i] = sc.nextInt();
+        }
+
+        System.out.println("\n--- SHORTEST JOB FIRST (PREEMPTIVE) ---");
+        sjfPreemptive(n, at, bt);
+
+        System.out.println("\n--- ROUND ROBIN (RR) ---");
+        System.out.print("Enter Time Quantum: ");
+        int tq = sc.nextInt();
+        roundRobin(n, at, bt, tq);
+
+        sc.close();
+    }
+
+    // ---------- SJF Preemptive Scheduling ----------
+    static void sjfPreemptive(int n, int[] at, int[] bt) {
+        int[] rt = bt.clone(); // Remaining time
+        int[] wt = new int[n];
+        int[] tat = new int[n];
+        boolean[] done = new boolean[n];
+
+        int completed = 0;
+        int time = Arrays.stream(at).min().getAsInt(); // Start from earliest arrival
+
+        ArrayList<Integer> ganttOrder = new ArrayList<>();
+        ArrayList<Integer> ganttTime = new ArrayList<>();
+        int prev = -1;
+
+        while (completed < n) {
+            int idx = -1;
+            int minRT = Integer.MAX_VALUE;
+
+            // Pick process with shortest remaining time among arrived processes
+            for (int i = 0; i < n; i++) {
+                if (!done[i] && at[i] <= time && rt[i] > 0 && rt[i] < minRT) {
+                    minRT = rt[i];
+                    idx = i;
+                }
+            }
+
+            if (idx == -1) {
+                time++; // CPU idle
+                continue;
+            }
+
+            // Record for Gantt chart only when process changes
+            if (idx != prev) {
+                ganttOrder.add(idx + 1);
+                if (prev != -1) ganttTime.add(time);
+                prev = idx;
+            }
+
+            rt[idx]--;
+            time++;
+
+            // Process completed
+            if (rt[idx] == 0) {
+                done[idx] = true;
+                completed++;
+                tat[idx] = time - at[idx];
+                wt[idx] = tat[idx] - bt[idx];
+            }
+        }
+        ganttTime.add(time); // Last completion time
+
+        printGanttChartDynamic(ganttOrder, ganttTime, Arrays.stream(at).min().getAsInt());
+        printStats(n, bt, wt, tat);
+    }
+
+    // ---------- Round Robin Scheduling ----------
+    static void roundRobin(int n, int[] at, int[] bt, int tq) {
+        int[] rt = bt.clone();
+        int[] wt = new int[n];
+        int[] tat = new int[n];
+
+        int time = Arrays.stream(at).min().getAsInt();
+        ArrayList<Integer> ganttOrder = new ArrayList<>();
+        ArrayList<Integer> ganttTime = new ArrayList<>();
+
+        boolean done;
+        do {
+            done = true;
+            for (int i = 0; i < n; i++) {
+                if (rt[i] > 0 && at[i] <= time) {
+                    done = false;
+
+                    ganttOrder.add(i + 1);
+                    ganttTime.add(time);
+
+                    if (rt[i] > tq) {
+                        time += tq;
+                        rt[i] -= tq;
+                    } else {
+                        time += rt[i];
+                        wt[i] = time - at[i] - bt[i];
+                        rt[i] = 0;
+                    }
+                }
+            }
+
+            // Move time forward if CPU idle
+            boolean allArrivedDone = true;
+            for (int i = 0; i < n; i++) {
+                if (rt[i] > 0 && at[i] > time) {
+                    allArrivedDone = false;
+                    break;
+                }
+            }
+            if (done && !allArrivedDone) time++;
+        } while (!done);
+
+        // Add final end time
+        ganttTime.add(time);
+
+        for (int i = 0; i < n; i++) tat[i] = bt[i] + wt[i];
+
+        printGanttChartDynamic(ganttOrder, ganttTime, Arrays.stream(at).min().getAsInt());
+        printStats(n, bt, wt, tat);
+    }
+
+    // ---------- Helper: Print Dynamic Gantt Chart ----------
+    static void printGanttChartDynamic(ArrayList<Integer> order, ArrayList<Integer> endTime, int startTime) {
+        System.out.println("\nGantt Chart:");
+        System.out.print("| ");
+        for (int p : order) System.out.print("P" + p + " | ");
+        System.out.println();
+
+        System.out.print(startTime + "\t");
+        for (int t : endTime) System.out.print(t + "\t");
+        System.out.println("\n");
+    }
+
+    // ---------- Helper: Print stats ----------
+    static void printStats(int n, int[] bt, int[] wt, int[] tat) {
+        System.out.println("Process\tBurst Time\tWaiting Time\tTurnaround Time");
+        double totalWT = 0, totalTAT = 0;
+        for (int i = 0; i < n; i++) {
+            System.out.println("P" + (i + 1) + "\t\t" + bt[i] + "\t\t" + wt[i] + "\t\t" + tat[i]);
+            totalWT += wt[i];
+            totalTAT += tat[i];
+        }
+        System.out.printf("\nAverage Waiting Time: %.2f\n", totalWT / n);
+        System.out.printf("Average Turnaround Time: %.2f\n", totalTAT / n);
+    }
+}

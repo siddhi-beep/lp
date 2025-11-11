@@ -1,0 +1,152 @@
+import java.util.*;
+
+public class FCFS_RR_Scheduling {
+
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+
+        System.out.print("Enter number of processes: ");
+        int n = sc.nextInt();
+
+        int[] at = new int[n];
+        int[] bt = new int[n];
+
+        System.out.println("\nEnter Process Details:");
+        for (int i = 0; i < n; i++) {
+            System.out.println("\nProcess " + (i + 1));
+            System.out.print("Arrival Time: ");
+            at[i] = sc.nextInt();
+            System.out.print("Burst Time: ");
+            bt[i] = sc.nextInt();
+        }
+
+        System.out.println("\n--- FIRST COME FIRST SERVE (FCFS) ---");
+        fcfs(n, at, bt);
+
+        System.out.println("\n--- ROUND ROBIN (RR) ---");
+        System.out.print("Enter Time Quantum: ");
+        int tq = sc.nextInt();
+        roundRobin(n, at, bt, tq);
+
+        sc.close();
+    }
+
+    // ---------- FCFS Scheduling ----------
+    static void fcfs(int n, int[] at, int[] bt) {
+        int[] wt = new int[n];
+        int[] tat = new int[n];
+        int[] ct = new int[n];
+
+        Integer[] idx = new Integer[n];
+        for (int i = 0; i < n; i++) idx[i] = i;
+        Arrays.sort(idx, Comparator.comparingInt(i -> at[i]));
+
+        int time = at[idx[0]]; // start from earliest arrival
+        int[] order = new int[n];
+        int[] endTime = new int[n];
+        int k = 0;
+
+        for (int j = 0; j < n; j++) {
+            int p = idx[j];
+            if (time < at[p]) time = at[p];
+            wt[p] = time - at[p];
+            time += bt[p];
+            ct[p] = time;
+            tat[p] = ct[p] - at[p];
+
+            order[k] = p + 1;
+            endTime[k] = time;
+            k++;
+        }
+
+        printGanttChart(order, endTime, at[idx[0]]);
+        printStats(n, bt, wt, tat);
+    }
+
+    // ---------- Round Robin Scheduling ----------
+    static void roundRobin(int n, int[] at, int[] bt, int tq) {
+        int[] rt = bt.clone();
+        int[] wt = new int[n];
+        int[] tat = new int[n];
+
+        int time = Arrays.stream(at).min().getAsInt();
+        ArrayList<Integer> ganttOrder = new ArrayList<>();
+        ArrayList<Integer> ganttTime = new ArrayList<>();
+
+        boolean done;
+        do {
+            done = true;
+            for (int i = 0; i < n; i++) {
+                if (rt[i] > 0 && at[i] <= time) {
+                    done = false;
+
+                    ganttOrder.add(i + 1);
+                    ganttTime.add(time);
+
+                    if (rt[i] > tq) {
+                        time += tq;
+                        rt[i] -= tq;
+                    } else {
+                        time += rt[i];
+                        wt[i] = time - at[i] - bt[i];
+                        rt[i] = 0;
+                    }
+                }
+            }
+
+            // Move time forward if CPU idle
+            boolean allArrivedDone = true;
+            for (int i = 0; i < n; i++) {
+                if (rt[i] > 0 && at[i] > time) {
+                    allArrivedDone = false;
+                    break;
+                }
+            }
+            if (done && !allArrivedDone) time++;
+        } while (!done);
+
+        // Add final end time
+        ganttTime.add(time);
+
+        for (int i = 0; i < n; i++) tat[i] = bt[i] + wt[i];
+
+        printGanttChartDynamic(ganttOrder, ganttTime);
+        printStats(n, bt, wt, tat);
+    }
+
+    // ---------- Helper: Gantt Chart for FCFS ----------
+    static void printGanttChart(int[] order, int[] endTime, int startTime) {
+        System.out.println("\nGantt Chart:");
+        System.out.print("| ");
+        for (int p : order) System.out.print("P" + p + " | ");
+        System.out.println();
+
+        System.out.print(startTime + "\t");
+        for (int t : endTime) System.out.print(t + "\t");
+        System.out.println("\n");
+    }
+
+    // ---------- Helper: Gantt Chart for RR ----------
+    static void printGanttChartDynamic(ArrayList<Integer> order, ArrayList<Integer> endTime) {
+        System.out.println("\nGantt Chart:");
+        System.out.print("| ");
+        for (int p : order) System.out.print("P" + p + " | ");
+        System.out.println();
+
+        for (int t : endTime) System.out.print(t + "\t");
+        System.out.println("\n");
+    }
+
+    // ---------- Helper: Print stats ----------
+    static void printStats(int n, int[] bt, int[] wt, int[] tat) {
+        System.out.println("Process\tBurst Time\tWaiting Time\tTurnaround Time");
+        double totalWT = 0, totalTAT = 0;
+        for (int i = 0; i < n; i++) {
+            System.out.println("P" + (i + 1) + "\t\t" + bt[i] + "\t\t" + wt[i] + "\t\t" + tat[i]);
+            totalWT += wt[i];
+            totalTAT += tat[i];
+        }
+        System.out.printf("\nAverage Waiting Time: %.2f\n", totalWT / n);
+        System.out.printf("Average Turnaround Time: %.2f\n", totalTAT / n);
+    }
+}

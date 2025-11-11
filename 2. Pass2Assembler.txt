@@ -1,0 +1,103 @@
+import java.io.*;
+
+public class Pass2Assembler {
+    static String[] symbols = new String[20];
+    static int[] symAddr = new int[20];
+    static String[] literals = new String[20];
+    static int[] litAddr = new int[20];
+    static int symCount = 0, litCount = 0;
+
+    public static void main(String[] args) throws Exception {
+        BufferedReader inter = new BufferedReader(new FileReader("intermediate.txt"));
+        BufferedReader symtab = new BufferedReader(new FileReader("symtab.txt"));
+        BufferedReader littab = new BufferedReader(new FileReader("littab.txt"));
+        BufferedWriter output = new BufferedWriter(new FileWriter("output.txt"));
+
+        // Read Symbol Table
+        symtab.readLine(); // skip header
+        String line;
+        while ((line = symtab.readLine()) != null) {
+            String[] p = line.trim().split("\\s+");
+            if (p.length == 2) {
+                symbols[symCount] = p[0];
+                symAddr[symCount] = Integer.parseInt(p[1]);
+                symCount++;
+            }
+        }
+
+        // Read Literal Table
+        littab.readLine(); // skip header
+        while ((line = littab.readLine()) != null) {
+            String[] p = line.trim().split("\\s+");
+            if (p.length == 2) {
+                literals[litCount] = p[0];
+                litAddr[litCount] = Integer.parseInt(p[1]);
+                litCount++;
+            }
+        }
+
+        output.write("LC\tMachine Code\n");
+        while ((line = inter.readLine()) != null) {
+            String parts[] = line.trim().split("\\s+");
+            if (parts.length < 2) continue;
+
+            String LC = parts[0];
+            String opcode = parts[1];
+            String operand = (parts.length > 2) ? parts[2] : "";
+
+            // Skip directives
+            if (opcode.equals("START") || opcode.equals("END") ||
+                opcode.equals("LTORG") || opcode.equals("EQU") ||
+                opcode.equals("ORIGIN")) {
+                continue;
+            }
+
+            // Generate machine code
+            String code = "";
+            if (opcode.equals("DC")) {
+                code = "00 " + operand;  // constant
+            } else if (opcode.equals("DS")) {
+                code = "--"; // reserve memory
+            } else {
+                int addr = -1;
+
+                // Check symbol
+                for (int i = 0; i < symCount; i++) {
+                    if (operand.equals(symbols[i])) {
+                        addr = symAddr[i];
+                        break;
+                    }
+                }
+
+                // Check literal
+                for (int i = 0; i < litCount; i++) {
+                    if (operand.equals(literals[i])) {
+                        addr = litAddr[i];
+                        break;
+                    }
+                }
+
+                if (addr == -1 && operand.equals("")) {
+                    code = getOpcode(opcode) + " 000";
+                } else {
+                    code = getOpcode(opcode) + " " + addr;
+                }
+            }
+
+            output.write(LC + "\t" + code + "\n");
+        }
+
+        inter.close(); symtab.close(); littab.close(); output.close();
+        System.out.println("✅ Pass-II completed. Check output.txt");
+    }
+
+    // Assign simple opcodes
+    static String getOpcode(String mnemonic) {
+        if (mnemonic.equals("LOAD")) return "01";
+        if (mnemonic.equals("STORE")) return "02";
+        if (mnemonic.equals("ADD")) return "03";
+        if (mnemonic.equals("SUB")) return "04";
+        if (mnemonic.equals("MOV")) return "05";
+        return "99"; // default
+    }
+}

@@ -1,0 +1,151 @@
+import java.util.*;
+
+public class Priority_RR_Scheduling {
+
+    public static void main(String[] args) {
+        try (Scanner sc = new Scanner(System.in)) { // Scanner auto-closed
+            System.out.print("Enter number of processes: ");
+            int n = sc.nextInt();
+
+            int[] pid = new int[n];
+            int[] at = new int[n];       // Arrival time
+            int[] bt = new int[n];       // Burst time
+            int[] priority = new int[n]; // Priority (lower number = higher priority)
+
+            System.out.println("\nEnter Process Details:");
+            for (int i = 0; i < n; i++) {
+                pid[i] = i + 1;
+                System.out.println("\nProcess " + pid[i]);
+                System.out.print("Arrival Time: ");
+                at[i] = sc.nextInt();
+                System.out.print("Burst Time: ");
+                bt[i] = sc.nextInt();
+                System.out.print("Priority (Lower number = Higher priority): ");
+                priority[i] = sc.nextInt();
+            }
+
+            System.out.println("\n--- PRIORITY SCHEDULING (NON-PREEMPTIVE) ---");
+            priorityScheduling(n, pid, at, bt, priority);
+
+            System.out.println("\n--- ROUND ROBIN (RR) ---");
+            System.out.print("Enter Time Quantum: ");
+            int tq = sc.nextInt();
+            roundRobin(n, at, bt, tq);
+        }
+    }
+
+    // ---------- Priority Scheduling ----------
+    static void priorityScheduling(int n, int[] pid, int[] at, int[] bt, int[] priority) {
+        int[] wt = new int[n];
+        int[] tat = new int[n];
+        boolean[] done = new boolean[n];
+
+        int time = Arrays.stream(at).min().getAsInt();
+        int completed = 0;
+
+        ArrayList<Integer> ganttOrder = new ArrayList<>();
+        ArrayList<Integer> ganttTime = new ArrayList<>();
+        ganttTime.add(time);
+
+        while (completed < n) {
+            int idx = -1;
+            int minPrio = Integer.MAX_VALUE;
+
+            for (int i = 0; i < n; i++) {
+                if (!done[i] && at[i] <= time && priority[i] < minPrio) {
+                    minPrio = priority[i];
+                    idx = i;
+                }
+            }
+
+            if (idx == -1) { // CPU idle
+                time++;
+                continue;
+            }
+
+            ganttOrder.add(pid[idx]);
+            time += bt[idx];
+            ganttTime.add(time);
+
+            wt[idx] = time - at[idx] - bt[idx];
+            tat[idx] = time - at[idx];
+            done[idx] = true;
+            completed++;
+        }
+
+        printGanttChart(ganttOrder, ganttTime, Arrays.stream(at).min().getAsInt());
+        printStats(n, bt, wt, tat);
+    }
+
+    // ---------- Round Robin Scheduling ----------
+    static void roundRobin(int n, int[] at, int[] bt, int tq) {
+        int[] rt = bt.clone();
+        int[] wt = new int[n];
+        int[] tat = new int[n];
+
+        int time = Arrays.stream(at).min().getAsInt();
+        ArrayList<Integer> ganttOrder = new ArrayList<>();
+        ArrayList<Integer> ganttTime = new ArrayList<>();
+        ganttTime.add(time);
+
+        boolean done;
+        do {
+            done = true;
+            for (int i = 0; i < n; i++) {
+                if (rt[i] > 0 && at[i] <= time) {
+                    done = false;
+
+                    ganttOrder.add(i + 1);
+
+                    int exec = Math.min(rt[i], tq);
+                    time += exec;
+                    rt[i] -= exec;
+
+                    ganttTime.add(time);
+
+                    if (rt[i] == 0) wt[i] = time - at[i] - bt[i];
+                }
+            }
+
+            // move time forward if CPU idle
+            boolean allArrivedDone = true;
+            for (int i = 0; i < n; i++) {
+                if (rt[i] > 0 && at[i] > time) {
+                    allArrivedDone = false;
+                    break;
+                }
+            }
+            if (done && !allArrivedDone) time++;
+        } while (!done);
+
+        for (int i = 0; i < n; i++) tat[i] = bt[i] + wt[i];
+
+        printGanttChart(ganttOrder, ganttTime, Arrays.stream(at).min().getAsInt());
+        printStats(n, bt, wt, tat);
+    }
+
+    // ---------- Helper: Print Gantt Chart ----------
+    static void printGanttChart(ArrayList<Integer> order, ArrayList<Integer> endTime, int startTime) {
+        System.out.println("\nGantt Chart:");
+        System.out.print("| ");
+        for (int p : order) System.out.print("P" + p + " | ");
+        System.out.println();
+
+        System.out.print(startTime + "\t");
+        for (int t : endTime) System.out.print(t + "\t");
+        System.out.println("\n");
+    }
+
+    // ---------- Helper: Print stats ----------
+    static void printStats(int n, int[] bt, int[] wt, int[] tat) {
+        System.out.println("Process\tBurst Time\tWaiting Time\tTurnaround Time");
+        double totalWT = 0, totalTAT = 0;
+        for (int i = 0; i < n; i++) {
+            System.out.println("P" + (i + 1) + "\t\t" + bt[i] + "\t\t" + wt[i] + "\t\t" + tat[i]);
+            totalWT += wt[i];
+            totalTAT += tat[i];
+        }
+        System.out.printf("\nAverage Waiting Time: %.2f\n", totalWT / n);
+        System.out.printf("Average Turnaround Time: %.2f\n", totalTAT / n);
+    }
+}

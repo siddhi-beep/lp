@@ -1,0 +1,156 @@
+import java.io.*;
+
+public class MacroPass2 {
+    // arrays (no Map)
+    static String[] MNT = new String[100];    // macro names
+    static int[] MDT_ptr = new int[100];      // pointer into MDT
+    static String[] MDT = new String[1000];   // macro definition table
+    static int mntc = 0, mdtc = 0;
+
+    public static void main(String[] args) {
+        try {
+            readMNT("mnt.txt");
+            readMDT("mdt.txt");
+            expandIntermediate("intermediate.txt", "expanded.txt");
+            System.out.println("✅ Pass-II completed. See expanded.txt");
+        } catch (Exception e) {
+            System.err.println("Error: " + e.getMessage());
+            e.printStackTrace();
+        }
+    }
+
+    // Read MNT file; expects lines like: INDEX  MACRONAME  MDTP
+    static void readMNT(String fname) throws Exception {
+        File f = new File(fname);
+        if (!f.exists()) throw new FileNotFoundException(fname + " not found.");
+        BufferedReader br = new BufferedReader(new FileReader(f));
+        String line;
+
+        // try skipping header if present
+        line = br.readLine();
+        if (line == null) { br.close(); return; }
+        if (!line.trim().toUpperCase().startsWith("INDEX")) {
+            // first line is data; process it
+            processMNTLine(line);
+        }
+        while ((line = br.readLine()) != null) {
+            if (line.trim().equals("")) continue;
+            processMNTLine(line);
+        }
+        br.close();
+    }
+
+    // helper to parse an MNT data line
+    static void processMNTLine(String line) {
+        // split into max 3 parts to keep names with spaces safe (though normally not needed)
+        String[] parts = line.trim().split("\\s+", 3);
+        if (parts.length < 3) return; // ignore malformed
+        // parts example: ["0","INCR","0"]
+        String macroName = parts[1].trim();
+        int mdtPtr = 0;
+        try { mdtPtr = Integer.parseInt(parts[2].trim()); } catch (Exception e) { return; }
+        MNT[mntc] = macroName;
+        MDT_ptr[mntc] = mdtPtr;
+        mntc++;
+    }
+
+    // Read MDT file; expects lines like: INDEX<TAB>MDT ENTRY
+    static void readMDT(String fname) throws Exception {
+        File f = new File(fname);
+        if (!f.exists()) throw new FileNotFoundException(fname + " not found.");
+        BufferedReader br = new BufferedReader(new FileReader(f));
+        String line;
+
+        // skip possible header
+        line = br.readLine();
+        if (line == null) { br.close(); return; }
+        if (!line.trim().toUpperCase().startsWith("INDEX")) {
+            // first line is data; process it
+            processMDTLine(line);
+        }
+        while ((line = br.readLine()) != null) {
+            if (line.trim().equals("")) continue;
+            processMDTLine(line);
+        }
+        br.close();
+    }
+
+    static void processMDTLine(String line) {
+        // split into two parts: index and the rest (MDT content may contain spaces)
+        String[] parts = line.split("\\s+", 2);
+        if (parts.length < 2) return;
+        String entry = parts[1].trim();
+        MDT[mdtc++] = entry;
+    }
+
+    // Expand intermediate file
+    static void expandIntermediate(String inFile, String outFile) throws Exception {
+        File f = new File(inFile);
+        if (!f.exists()) throw new FileNotFoundException(inFile + " not found.");
+        BufferedReader br = new BufferedReader(new FileReader(f));
+        BufferedWriter bw = new BufferedWriter(new FileWriter(outFile));
+
+        String line;
+        while ((line = br.readLine()) != null) {
+            line = line.trim();
+            if (line.equals("")) continue;
+
+            // tokens: handle possible LC at start (numeric)
+            String[] tokens = line.split("\\s+", 3); // up to 3 parts: LC?, OPCODE, OPERANDS
+            String opcode, operands = "";
+
+            if (tokens.length >= 2 && tokens[0].matches("\\d+")) {
+                // format: LC OPCODE [OPERANDS]
+                opcode = tokens[1];
+                if (tokens.length == 3) operands = tokens[2].trim();
+            } else {
+                // format: OPCODE [OPERANDS]
+                opcode = tokens[0];
+                if (tokens.length >= 2) operands = tokens[1].trim();
+            }
+
+            int macroIndex = findMacro(opcode);
+            if (macroIndex != -1) {
+                // macro call: split actual args by comma (allow spaces after comma)
+                String[] actuals = new String[0];
+                if (!operands.equals("")) actuals = operands.split("\\s*,\\s*");
+
+                // locate MDT start for this macro and expand until MEND
+                int start = MDT_ptr[macroIndex];
+                for (int i = start; i < mdtc; i++) {
+                    String mdtLine = MDT[i];
+                    if (mdtLine == null) break;
+                    if (mdtLine.equalsIgnoreCase("MEND")) break;
+
+                    // replace #1, #2 ... with actual parameters (if present)
+                    String expanded = mdtLine;
+                    for (int a = 0; a < actuals.length; a++) {
+                        // replace all occurrences of #<index> with the actual argument
+                        expanded = expanded.replace("#" + (a + 1), actuals[a]);
+                    }
+                    // if some placeholders remain (e.g., #3) and no actual provided, replace with empty
+                    expanded = expanded.replaceAll("#\\d+", "");
+
+                    bw.write(expanded);
+                    bw.newLine();
+                }
+            } else {
+                // not a macro - write as-is to output
+                bw.write(line);
+                bw.newLine();
+            }
+        }
+
+        br.close();
+        bw.close();
+    }
+
+    // simple linear search for macro in MNT (case-insensitive)
+    static int findMacro(String name) {
+        if (name == null) return -1;
+        for (int i = 0; i < mntc; i++) {
+            if (name.equalsIgnoreCase(MNT[i])) return i;
+        }
+        return -1;
+    }
+}

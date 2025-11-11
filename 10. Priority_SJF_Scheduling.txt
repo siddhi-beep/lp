@@ -1,0 +1,153 @@
+import java.util.*;
+
+public class Priority_SJF_Scheduling {
+
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+
+        System.out.print("Enter number of processes: ");
+        int n = sc.nextInt();
+
+        int[] pid = new int[n];
+        int[] at = new int[n];       // Arrival time
+        int[] bt = new int[n];       // Burst time
+        int[] priority = new int[n]; // Lower number = higher priority
+
+        System.out.println("\nEnter Process Details:");
+        for (int i = 0; i < n; i++) {
+            pid[i] = i + 1;
+            System.out.println("\nProcess " + pid[i]);
+            System.out.print("Arrival Time: ");
+            at[i] = sc.nextInt();
+            System.out.print("Burst Time: ");
+            bt[i] = sc.nextInt();
+            System.out.print("Priority (Lower number = Higher priority): ");
+            priority[i] = sc.nextInt();
+        }
+
+        System.out.println("\n--- PRIORITY SCHEDULING (NON-PREEMPTIVE) ---");
+        priorityScheduling(n, pid, at, bt, priority);
+
+        System.out.println("\n--- SHORTEST JOB FIRST (PREEMPTIVE) ---");
+        sjfPreemptive(n, pid, at, bt);
+
+        sc.close(); // Close scanner
+    }
+
+    // ---------- Priority Scheduling ----------
+    static void priorityScheduling(int n, int[] pid, int[] at, int[] bt, int[] priority) {
+        int[] wt = new int[n];
+        int[] tat = new int[n];
+        boolean[] done = new boolean[n];
+
+        int time = Arrays.stream(at).min().getAsInt(); // earliest arrival
+        int completed = 0;
+
+        ArrayList<Integer> ganttOrder = new ArrayList<>();
+        ArrayList<Integer> ganttTime = new ArrayList<>();
+        ganttTime.add(time);
+
+        while (completed < n) {
+            int idx = -1;
+            int minPrio = Integer.MAX_VALUE;
+
+            for (int i = 0; i < n; i++) {
+                if (!done[i] && at[i] <= time && priority[i] < minPrio) {
+                    minPrio = priority[i];
+                    idx = i;
+                }
+            }
+
+            if (idx == -1) {
+                time++;
+            } else {
+                wt[idx] = time - at[idx];
+                time += bt[idx];
+                tat[idx] = time - at[idx];
+                done[idx] = true;
+
+                ganttOrder.add(pid[idx]);
+                ganttTime.add(time);
+                completed++;
+            }
+        }
+
+        printResults(n, wt, tat, ganttOrder, ganttTime);
+    }
+
+    // ---------- SJF Preemptive ----------
+    static void sjfPreemptive(int n, int[] pid, int[] at, int[] bt) {
+        int[] rt = bt.clone();
+        int[] wt = new int[n];
+        int[] tat = new int[n];
+        boolean[] done = new boolean[n];
+
+        int completed = 0;
+        int time = Arrays.stream(at).min().getAsInt();
+
+        ArrayList<Integer> ganttOrder = new ArrayList<>();
+        ArrayList<Integer> ganttTime = new ArrayList<>();
+        ganttTime.add(time);
+
+        int prev = -1;
+
+        while (completed < n) {
+            int idx = -1;
+            int minRt = Integer.MAX_VALUE;
+
+            for (int i = 0; i < n; i++) {
+                if (at[i] <= time && !done[i] && rt[i] < minRt && rt[i] > 0) {
+                    minRt = rt[i];
+                    idx = i;
+                }
+            }
+
+            if (idx == -1) {
+                time++;
+                continue;
+            }
+
+            if (prev != idx) {
+                ganttOrder.add(pid[idx]);
+                ganttTime.add(time);
+                prev = idx;
+            }
+
+            rt[idx]--;
+            time++;
+
+            if (rt[idx] == 0) {
+                done[idx] = true;
+                completed++;
+                tat[idx] = time - at[idx];
+                wt[idx] = tat[idx] - bt[idx];
+            }
+        }
+
+        ganttTime.add(time);
+        printResults(n, wt, tat, ganttOrder, ganttTime);
+    }
+
+    // ---------- Helper: Print Gantt chart and stats ----------
+    static void printResults(int n, int[] wt, int[] tat, ArrayList<Integer> ganttOrder, ArrayList<Integer> ganttTime) {
+        System.out.println("\nGantt Chart:");
+        System.out.print("| ");
+        for (int p : ganttOrder) System.out.print("P" + p + " | ");
+        System.out.println();
+
+        for (int t : ganttTime) System.out.print(t + "\t");
+        System.out.println("\n");
+
+        System.out.println("PID\tWaiting Time\tTurnaround Time");
+        double totalWT = 0, totalTAT = 0;
+        for (int i = 0; i < n; i++) {
+            System.out.println("P" + (i + 1) + "\t" + wt[i] + "\t\t" + tat[i]);
+            totalWT += wt[i];
+            totalTAT += tat[i];
+        }
+
+        System.out.printf("\nAverage Waiting Time: %.2f\n", totalWT / n);
+        System.out.printf("Average Turnaround Time: %.2f\n", totalTAT / n);
+    }
+}
+

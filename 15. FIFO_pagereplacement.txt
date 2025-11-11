@@ -1,0 +1,51 @@
+import java.util.*;
+
+public class FIFO_pagereplacement {
+
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+
+        System.out.print("Enter number of frames: ");
+        int frames = sc.nextInt();
+
+        System.out.print("Enter number of pages: ");
+        int n = sc.nextInt();
+
+        int pages[] = new int[n];
+        System.out.println("Enter page reference string:");
+        for (int i = 0; i < n; i++)
+            pages[i] = sc.nextInt();
+
+        Queue<Integer> queue = new LinkedList<>();
+        Set<Integer> memory = new HashSet<>();
+        int pageFaults = 0;
+
+        System.out.println("\nStep\tPage\tFrames");
+        for (int i = 0; i < n; i++) {
+            int page = pages[i];
+            boolean hit = memory.contains(page);
+
+            if (!hit) {
+                pageFaults++;
+                if (memory.size() == frames) {
+                    // remove the oldest page
+                    int removed = queue.poll();
+                    memory.remove(removed);
+                }
+                memory.add(page);
+                queue.add(page);
+            }
+
+            System.out.print((i + 1) + "\t" + page + "\t");
+            for (int val : queue) System.out.print(val + " ");
+            System.out.println();
+        }
+
+        System.out.println("\nTotal Page Faults: " + pageFaults);
+        System.out.println("Page Fault Ratio: " + ((double) pageFaults / n));
+        System.out.println("Total Hits: " + (n - pageFaults));
+        System.out.println("Hit Ratio: " + ((double) (n - pageFaults) / n));
+
+        sc.close();
+    }
+}

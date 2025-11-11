@@ -1,0 +1,82 @@
+import java.util.*;
+
+public class OptimalPageReplacement {
+
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+
+        System.out.print("Enter number of frames: ");
+        int frames = sc.nextInt();
+
+        System.out.print("Enter number of pages: ");
+        int n = sc.nextInt();
+
+        int pages[] = new int[n];
+        System.out.println("Enter page reference string:");
+        for (int i = 0; i < n; i++)
+            pages[i] = sc.nextInt();
+
+        int memory[] = new int[frames];
+        Arrays.fill(memory, -1);
+        int pageFaults = 0;
+
+        System.out.println("\nStep\tPage\tFrames");
+
+        for (int i = 0; i < n; i++) {
+            int page = pages[i];
+            boolean hit = false;
+
+            // Check if page is already in memory
+            for (int j = 0; j < frames; j++) {
+                if (memory[j] == page) {
+                    hit = true;
+                    break;
+                }
+            }
+
+            if (!hit) {
+                pageFaults++;
+
+                // Check if there is empty frame
+                boolean placed = false;
+                for (int j = 0; j < frames; j++) {
+                    if (memory[j] == -1) {
+                        memory[j] = page;
+                        placed = true;
+                        break;
+                    }
+                }
+
+                if (!placed) {
+                    // Find the page that is not used for longest time in future
+                    int index = -1, farthest = i;
+                    for (int j = 0; j < frames; j++) {
+                        int k;
+                        for (k = i + 1; k < n; k++) {
+                            if (memory[j] == pages[k])
+                                break;
+                        }
+                        if (k > farthest) {
+                            farthest = k;
+                            index = j;
+                        }
+                    }
+                    memory[index] = page;
+                }
+            }
+
+            // Print current status
+            System.out.print((i + 1) + "\t" + page + "\t");
+            for (int val : memory) System.out.print((val == -1 ? "-" : val) + " ");
+            System.out.println();
+        }
+
+        System.out.println("\nTotal Page Faults: " + pageFaults);
+        System.out.println("Page Fault Ratio: " + ((double) pageFaults / n));
+        System.out.println("Total Hits: " + (n - pageFaults));
+        System.out.println("Hit Ratio: " + ((double) (n - pageFaults) / n));
+
+        sc.close();
+    }
+}
+

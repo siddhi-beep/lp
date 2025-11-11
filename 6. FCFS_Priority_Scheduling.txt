@@ -1,0 +1,140 @@
+import java.util.*;
+
+public class FCFS_Priority_Scheduling {
+
+    public static void main(String[] args) {
+        Scanner sc = new Scanner(System.in);
+
+        System.out.print("Enter number of processes: ");
+        int n = sc.nextInt();
+
+        int[] pid = new int[n];
+        int[] at = new int[n];
+        int[] bt = new int[n];
+        int[] priority = new int[n];
+
+        System.out.println("\nEnter Process Details:");
+        for (int i = 0; i < n; i++) {
+            pid[i] = i + 1;
+            System.out.println("\nProcess " + pid[i]);
+            System.out.print("Arrival Time: ");
+            at[i] = sc.nextInt();
+            System.out.print("Burst Time: ");
+            bt[i] = sc.nextInt();
+            System.out.print("Priority (Lower number = Higher priority): ");
+            priority[i] = sc.nextInt();
+        }
+
+        System.out.println("\n--- FIRST COME FIRST SERVE (FCFS) ---");
+        fcfs(n, pid, at, bt);
+
+        System.out.println("\n--- PRIORITY SCHEDULING (NON-PREEMPTIVE) ---");
+        priorityScheduling(n, pid, at, bt, priority);
+         sc.close();
+    }
+
+    // ---------- FCFS Scheduling ----------
+    static void fcfs(int n, int[] pid, int[] at, int[] bt) {
+        int[] wt = new int[n];
+        int[] tat = new int[n];
+        int[] ct = new int[n];
+
+        Integer[] idx = new Integer[n];
+        for (int i = 0; i < n; i++) idx[i] = i;
+
+        Arrays.sort(idx, Comparator.comparingInt(i -> at[i]));
+
+        int time = at[idx[0]]; // start from first arrival
+        int[] order = new int[n];
+        int[] endTime = new int[n];
+        int k = 0;
+
+        for (int j = 0; j < n; j++) {
+            int i = idx[j];
+            if (time < at[i]) time = at[i]; // wait if CPU is idle
+            wt[i] = time - at[i];
+            time += bt[i];
+            ct[i] = time;
+            tat[i] = ct[i] - at[i];
+
+            order[k] = pid[i];
+            endTime[k] = time;
+            k++;
+        }
+
+        printResults(n, wt, tat, order, endTime, at[idx[0]]);
+    }
+
+    // ---------- Priority Scheduling (Non-Preemptive) ----------
+    static void priorityScheduling(int n, int[] pid, int[] at, int[] bt, int[] priority) {
+        int[] wt = new int[n];
+        int[] tat = new int[n];
+        int[] ct = new int[n];
+        boolean[] done = new boolean[n];
+
+        int time = Arrays.stream(at).min().getAsInt(); // start from earliest arrival
+        int completed = 0;
+        int[] order = new int[n];
+        int[] endTime = new int[n];
+        int k = 0;
+
+        while (completed < n) {
+            int idx = -1;
+            int minPrio = Integer.MAX_VALUE;
+
+            for (int i = 0; i < n; i++) {
+                if (!done[i] && at[i] <= time && priority[i] < minPrio) {
+                    minPrio = priority[i];
+                    idx = i;
+                }
+            }
+
+            if (idx == -1) { // CPU idle
+                time++;
+            } else {
+                wt[idx] = time - at[idx];
+                time += bt[idx];
+                ct[idx] = time;
+                tat[idx] = ct[idx] - at[idx];
+                done[idx] = true;
+                order[k] = pid[idx];
+                endTime[k] = time;
+                k++;
+                completed++;
+            }
+        }
+
+        int firstArrival = Arrays.stream(at).min().getAsInt();
+        printResults(n, wt, tat, order, endTime, firstArrival);
+    }
+
+    // ---------- Helper: Print Gantt Chart and Results ----------
+    static void printResults(int n, int[] wt, int[] tat, int[] order, int[] endTime, int startTime) {
+        double avgWT = 0, avgTAT = 0;
+
+        System.out.println("\nGantt Chart:");
+        System.out.print("| ");
+        for (int i = 0; i < n; i++) {
+            if (order[i] == 0) break;
+            System.out.print("P" + order[i] + " | ");
+        }
+        System.out.println();
+
+        System.out.print(startTime + "\t");
+        for (int i = 0; i < n; i++) {
+            if (endTime[i] == 0) break;
+            System.out.print(endTime[i] + "\t");
+        }
+        System.out.println("\n");
+
+        System.out.println("PID\tWaiting Time\tTurnaround Time");
+        for (int i = 0; i < n; i++) {
+            avgWT += wt[i];
+            avgTAT += tat[i];
+            System.out.println("P" + (i + 1) + "\t" + wt[i] + "\t\t" + tat[i]);
+        }
+
+        System.out.printf("\nAverage Waiting Time = %.2f", avgWT / n);
+        System.out.printf("\nAverage Turnaround Time = %.2f\n", avgTAT / n);
+    }
+}

@@ -1,0 +1,86 @@
+import java.io.*;
+
+public class MacroPass1 {
+    static String[] MNT = new String[10];  // Macro Name Table
+    static int[] MDT_ptr = new int[10];    // Pointer to MDT entry
+    static String[] MDT = new String[50];  // Macro Definition Table
+    static String[] ALA = new String[20];  // Argument List Array
+    static int mntc = 0, mdtc = 0, alac = 0;
+
+    public static void main(String[] args) throws Exception {
+        BufferedReader br = new BufferedReader(new FileReader("inputmacro.asm"));
+        BufferedWriter inter = new BufferedWriter(new FileWriter("intermediate.txt"));
+        BufferedWriter mntFile = new BufferedWriter(new FileWriter("mnt.txt"));
+        BufferedWriter mdtFile = new BufferedWriter(new FileWriter("mdt.txt"));
+        BufferedWriter alaFile = new BufferedWriter(new FileWriter("ala.txt"));
+
+        String line;
+        boolean inMacro = false;
+
+        while ((line = br.readLine()) != null) {
+            line = line.trim();
+            if (line.equals("")) continue;
+
+            String parts[] = line.split("\\s+");
+
+            // Beginning of macro definition
+            if (line.equalsIgnoreCase("MACRO")) {
+                inMacro = true;
+                continue;
+            }
+
+            // Inside a macro
+            if (inMacro) {
+                if (parts[0].equalsIgnoreCase("MEND")) {
+                    MDT[mdtc++] = "MEND";
+                    inMacro = false;
+                } else if (mntc == 0 || !parts[0].equalsIgnoreCase(MNT[mntc-1])) {
+                    // First line after MACRO is macro name + parameters
+                    MNT[mntc] = parts[0];
+                    MDT_ptr[mntc] = mdtc;
+                    mntc++;
+
+                    // Handle arguments like &A,&B
+                    if (parts.length > 1) {
+                        String[] argsList = parts[1].split(",");
+                        for (String arg : argsList) {
+                            ALA[alac++] = arg;
+                        }
+                    }
+                } else {
+                    // Body of macro
+                    for (int i = 0; i < alac; i++) {
+                        line = line.replace(ALA[i], "#" + (i + 1));
+                    }
+                    MDT[mdtc++] = line;
+                }
+                continue;
+            }
+
+            // Non-macro line (goes to intermediate)
+            inter.write(line + "\n");
+        }
+
+        // Write tables
+        mntFile.write("INDEX\tMACRONAME\tMDTP\n");
+        for (int i = 0; i < mntc; i++)
+            mntFile.write(i + "\t" + MNT[i] + "\t" + MDT_ptr[i] + "\n");
+
+        mdtFile.write("INDEX\tMDT ENTRY\n");
+        for (int i = 0; i < mdtc; i++)
+            mdtFile.write(i + "\t" + MDT[i] + "\n");
+
+        alaFile.write("INDEX\tARGUMENT\n");
+        for (int i = 0; i < alac; i++)
+            alaFile.write(i + "\t" + ALA[i] + "\n");
+
+        br.close();
+        inter.close();
+        mntFile.close();
+        mdtFile.close();
+        alaFile.close();
+
+        System.out.println("✅ Pass-I of Macro Processor completed.");
+        System.out.println("Generated: mnt.txt, mdt.txt, ala.txt, intermediate.txt");
+    }
+}
